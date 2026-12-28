@@ -68,10 +68,8 @@ async def validate_csrf(
     """Ověří CSRF token z cookie shodou s hodnotou z těla nebo hlavičky.
     Vrací True pokud je token validní, jinak vyvolá HTTPException 403.
     """
-    is_testing = (
-        os.environ.get("TESTING") == "1"
-        or "testclient" in request.headers.get("user-agent", "").lower()
-    )
+    # Test bypass only via the environment: request headers are attacker-controlled.
+    is_testing = os.environ.get("TESTING") == "1"
     cookie_token: Optional[str] = request.cookies.get(CSRF_COOKIE_NAME)
     token = csrf_token
     if not token:
