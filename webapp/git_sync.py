@@ -29,6 +29,11 @@ def _ensure_upstream_remote():
 
 
 # --- Git Auto-sync Worker (pouze banky otázek z upstream/main) ---
+def _sync_trigger() -> str:
+    """Kde kód nemá .git ani síť (VPS), stahuje banky samostatná služba; appka ji jen požádá zápisem do souboru."""
+    return os.environ.get("TZI_SYNC_TRIGGER", "").strip()
+
+
 def git_pull():
     if uni_bridge.is_migration_mode() and uni_bridge.get_bundle_url() and uni_bridge.get_sync_token():
         ok, msg = uni_bridge.pull_tzi_bundle()
@@ -37,6 +42,10 @@ def git_pull():
         print(f"[UNI-Bridge] {msg}")
         return msg
     try:
+        if _sync_trigger():
+            with open(_sync_trigger(), "w", encoding="utf-8") as fh:
+                fh.write(str(time.time()))
+            return "Synchronizace bank vyžádána."
         _ensure_upstream_remote()
         print("[Auto-sync] Kontroluji nové banky otázek z upstream/main (zdenax/TZI-TIN-APP)...")
         fetch_res = _git("fetch", "upstream", "main", timeout=30)
@@ -88,6 +97,8 @@ def git_pull():
 
 
 def sync_worker():
+    if _sync_trigger():
+        return  # plánuje si ji ta služba sama
     while True:
         time.sleep(15 * 60)
         git_pull()
